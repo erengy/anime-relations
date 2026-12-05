@@ -1,6 +1,6 @@
 # Anime Relations
 
-This repository includes anime relation data for [Taiga](https://github.com/erengy/taiga). It is used to redirect an episode to another, which is required to handle special episodes and the case where fansub groups use continuous numbering scheme in their releases.
+This repository includes anime relation data for [Taiga](https://github.com/erengy/taiga), and a C++ library to parse it. The data is used to redirect an episode to another, which is required to handle special episodes and the case where fansub groups use continuous numbering scheme in their releases.
 
 ## Rule syntax
 
@@ -74,6 +74,22 @@ By appending an `!` to the rule, we also handled the cases such as `Fate Zero S2
     # Fate/Zero 2nd Season -> ~
     - 11741|7658|11741:14-25 -> 11741|7658|11741:1-12
 
+## Library
+
+A header-only C++23 library that parses the data file and finds redirections.
+
+```cpp
+#include <anime_relations.hpp>
+
+// Parse anime-relations.txt and look up a redirection
+auto document = anime_relations::parse_document(contents);
+auto map = anime_relations::Map{document};
+auto redirection = map.find(anime_relations::Service::MyAnimeList, 10087, 14);
+
+// Parse a single rule
+auto rule = anime_relations::parse_rule("10087|6028|10087:14-25 -> 11741|7658|11741:1-12!");
+```
+
 ## How to contribute
 
 1. Look up MyAnimeList, Kitsu and AniList IDs of both anime.
@@ -84,4 +100,6 @@ By appending an `!` to the rule, we also handled the cases such as `Fate Zero S2
 
 ## License
 
-This repository is in the public domain.
+The data is in the public domain (see [LICENSE](LICENSE)).
+
+The library is licensed under the MIT License (see [LICENSE-MIT](LICENSE-MIT)).
