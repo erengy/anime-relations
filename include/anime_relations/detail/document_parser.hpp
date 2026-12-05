@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -10,6 +11,7 @@
 #include <anime_relations/detail/rule_parser.hpp>
 #include <anime_relations/detail/util.hpp>
 #include <anime_relations/document.hpp>
+#include <anime_relations/error.hpp>
 
 namespace anime_relations::detail {
 
@@ -37,8 +39,8 @@ public:
 
       if (line.starts_with('-')) line = trim(line.substr(1));
 
-      if (!parse_line(line, section, document)) {
-        document.errors.emplace_back(line_number, std::string{line});
+      if (const auto result = parse_line(line, section, document); !result) {
+        document.errors.emplace_back(line_number, result.error(), std::string{line});
       }
     }
 
@@ -64,33 +66,34 @@ private:
     return Section::None;
   }
 
-  static constexpr bool parse_line(const std::string_view line, const Section section,
-                                   Document& document) noexcept {
+  static constexpr std::expected<void, ErrorKind> parse_line(const std::string_view line,
+                                                             const Section section,
+                                                             Document& document) noexcept {
     switch (section) {
       case Section::None:
-        return true;  // ignore unknown sections
+        return {};  // ignore unknown sections
 
       case Section::Meta: {
         const auto entry = parse_meta(line);
-        if (!entry) return false;
+        if (!entry) return std::unexpected{ErrorKind::InvalidMeta};
         const auto& [name, value] = *entry;
         if (name == "version") {
           document.meta.version = value;
         } else if (name == "last_modified") {
           document.meta.last_modified = value;
         }
-        return true;
+        return {};
       }
 
       case Section::Rules: {
         auto rule = RuleParser{line}.parse();
-        if (!rule) return false;
+        if (!rule) return std::unexpected{rule.error()};
         document.rules.push_back(std::move(*rule));
-        return true;
+        return {};
       }
     }
 
-    return false;
+    return {};
   }
 
   [[nodiscard]] static constexpr std::optional<std::pair<std::string_view, std::string_view>>

@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <initializer_list>
 #include <optional>
@@ -77,29 +78,36 @@ void test_parse_rule() {
   static_assert(parse_rule("  1|2|3:2 -> 4|5|6:1\r").has_value());
 
   // Invalid rules
-  static_assert(!parse_rule(""));
-  static_assert(!parse_rule("1|2|3:2"));
-  static_assert(!parse_rule("1|2|3:2 -> 4|5|6"));
-  static_assert(!parse_rule("1|2|3 -> 4|5|6:1"));
-  static_assert(!parse_rule("1:2 -> 4:1"));  // missing IDs
-  static_assert(!parse_rule("1|2:2 -> 4|5:1"));
-  static_assert(!parse_rule("1|2|3|7:2 -> 4|5|6:1"));  // mismatched number of IDs
-  static_assert(!parse_rule("1|2|3:2 -> 4|5|6|8:1"));
-  static_assert(!parse_rule("1|2|3:2 => 4|5|6:1"));
-  static_assert(!parse_rule("1|2|3:2->4|5|6:1"));  // arrow must be surrounded by single spaces
-  static_assert(!parse_rule("1|2|3:2  -> 4|5|6:1"));
-  static_assert(!parse_rule("1|2|3:2 ->\t4|5|6:1"));
-  static_assert(!parse_rule("1|2|3:2 -> 4|5|6:1!!"));
-  static_assert(!parse_rule("1|2|3:2 -> 4|5|6:1 # comment"));
-  static_assert(!parse_rule("~|2|3:2 -> 4|5|6:1"));  // nothing to repeat
-  static_assert(!parse_rule("a|2|3:2 -> 4|5|6:1"));
-  static_assert(!parse_rule("1||3:2 -> 4|5|6:1"));
-  static_assert(!parse_rule("1|2|3:? -> 4|5|6:1"));
-  static_assert(!parse_rule("1|2|3:5-2 -> 4|5|6:1"));  // reversed range
-  static_assert(!parse_rule("1|2|3:2- -> 4|5|6:1"));
-  static_assert(!parse_rule("1|2|3:-2 -> 4|5|6:1"));
-  static_assert(!parse_rule("99999999999|2|3:2 -> 4|5|6:1"));  // overflow
-  static_assert(!parse_rule("1|2|3:1-99999999999 -> 4|5|6:1"));
+  using enum ErrorKind;
+  static_assert(parse_rule("").error() == InvalidIds);
+  static_assert(parse_rule("a|2|3:2 -> 4|5|6:1").error() == InvalidIds);
+  static_assert(parse_rule("1||3:2 -> 4|5|6:1").error() == InvalidIds);
+  static_assert(parse_rule("1|2|3|7:2 -> 4|5|6|x:1").error() == InvalidIds);
+  static_assert(parse_rule("1|2|3:? -> 4|5|6:1").error() == InvalidEpisodes);
+  static_assert(parse_rule("1|2|3:2- -> 4|5|6:1").error() == InvalidEpisodes);
+  static_assert(parse_rule("1|2|3:-2 -> 4|5|6:1").error() == InvalidEpisodes);
+  static_assert(parse_rule("99999999999|2|3:2 -> 4|5|6:1").error() == InvalidIds);
+  static_assert(parse_rule("1|2|3:1-99999999999 -> 4|5|6:1").error() == InvalidEpisodes);
+  static_assert(parse_rule("1:2 -> 4:1").error() == InvalidIds);
+  static_assert(parse_rule("1|2:2 -> 4|5:1").error() == InvalidIds);
+  static_assert(parse_rule("1|2|3|7:2 -> 4|5|6:1").error() == InvalidIds);
+  static_assert(parse_rule("1|2|3:2 -> 4|5|6|8:1").error() == InvalidIds);
+  static_assert(parse_rule("~|2|3:2 -> 4|5|6:1").error() == InvalidIds);
+  static_assert(parse_rule("1|2|3 -> 4|5|6:1").error() == InvalidSyntax);
+  static_assert(parse_rule("1|2|3:2 -> 4|5|6").error() == InvalidSyntax);
+  static_assert(parse_rule("1|2|3:2").error() == InvalidSyntax);
+  static_assert(parse_rule("1|2|3:2 => 4|5|6:1").error() == InvalidSyntax);
+  static_assert(parse_rule("1|2|3:2->4|5|6:1").error() ==
+                InvalidEpisodes);  // read as the range `2-`
+  static_assert(parse_rule("1|2|3:2  -> 4|5|6:1").error() == InvalidSyntax);
+  static_assert(parse_rule("1|2|3:2 ->\t4|5|6:1").error() == InvalidSyntax);
+  static_assert(parse_rule("1|2|3:5-2 -> 4|5|6:1").error() == InvalidEpisodes);
+  static_assert(parse_rule("1|2|3:2 -> 4|5|6:1!!").error() == InvalidSyntax);
+  static_assert(parse_rule("1|2|3:2 -> 4|5|6:1 # comment").error() == InvalidSyntax);
+}
+
+void test_format() {
+  check(std::format("{}", ErrorKind::InvalidIds) == "invalid IDs");
 }
 
 void test_document() {
@@ -128,8 +136,10 @@ void test_document() {
 
   check(parsed.errors.size() == 2);
   check(parsed.errors.at(0).line == 6);
+  check(parsed.errors.at(0).kind == ErrorKind::InvalidMeta);
   check(parsed.errors.at(0).text == "invalid");
   check(parsed.errors.at(1).line == 10);
+  check(parsed.errors.at(1).kind == ErrorKind::InvalidIds);
 
   const Map map{parsed};
 
@@ -255,8 +265,8 @@ void test_data(const char* path) {
 
   const auto document = parse_document(buffer.str());
 
-  for (const auto& [line, text] : document.errors) {
-    std::println(stderr, "Invalid line {}: {}", line, text);
+  for (const auto& [line, kind, text] : document.errors) {
+    std::println(stderr, "Invalid line {} ({}): {}", line, kind, text);
     ++failures;
   }
 
@@ -272,6 +282,7 @@ int main(int argc, char* argv[]) {
     test_data(argv[2]);
   } else {
     test_parse_rule();
+    test_format();
     test_document();
     test_find();
     test_range_to_different_anime();

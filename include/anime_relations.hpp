@@ -1,12 +1,13 @@
 #pragma once
 
-#include <optional>
+#include <expected>
 #include <string_view>
 
 #include <anime_relations/detail/document_parser.hpp>
 #include <anime_relations/detail/rule_parser.hpp>
 #include <anime_relations/document.hpp>
 #include <anime_relations/error.hpp>
+#include <anime_relations/format.hpp>
 #include <anime_relations/map.hpp>
 #include <anime_relations/meta.hpp>
 #include <anime_relations/range.hpp>
@@ -21,8 +22,8 @@ namespace anime_relations {
   return detail::DocumentParser{input}.parse();
 }
 
-// Parses a single rule. Returns `std::nullopt` for an invalid rule.
-[[nodiscard]] constexpr std::optional<Rule> parse_rule(std::string_view input) noexcept {
+// Parses a single rule. Returns the reason for an invalid rule.
+[[nodiscard]] constexpr std::expected<Rule, ErrorKind> parse_rule(std::string_view input) noexcept {
   return detail::RuleParser{input}.parse();
 }
 

@@ -3,11 +3,13 @@
 #include <array>
 #include <charconv>
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <string_view>
 #include <system_error>
 
 #include <anime_relations/detail/util.hpp>
+#include <anime_relations/error.hpp>
 #include <anime_relations/range.hpp>
 #include <anime_relations/rule.hpp>
 #include <anime_relations/service.hpp>
@@ -19,26 +21,28 @@ public:
   constexpr explicit RuleParser(std::string_view input) noexcept : view_{trim(input)} {
   }
 
-  [[nodiscard]] constexpr std::optional<Rule> parse() noexcept {
+  [[nodiscard]] constexpr std::expected<Rule, ErrorKind> parse() noexcept {
     Rule rule;
 
     const auto source_ids = parse_ids();
-    if (!source_ids || !take(':')) return {};
+    if (!source_ids) return std::unexpected{ErrorKind::InvalidIds};
+    if (!take(':')) return std::unexpected{ErrorKind::InvalidSyntax};
     const auto source_episodes = parse_range();
-    if (!source_episodes) return {};
+    if (!source_episodes) return std::unexpected{ErrorKind::InvalidEpisodes};
 
-    if (!take(" -> ")) return {};
+    if (!take(" -> ")) return std::unexpected{ErrorKind::InvalidSyntax};
 
     const auto destination_ids = parse_ids();
-    if (!destination_ids || !take(':')) return {};
+    if (!destination_ids) return std::unexpected{ErrorKind::InvalidIds};
+    if (!take(':')) return std::unexpected{ErrorKind::InvalidSyntax};
     const auto destination_episodes = parse_range();
-    if (!destination_episodes) return {};
+    if (!destination_episodes) return std::unexpected{ErrorKind::InvalidEpisodes};
 
     rule.redirect_destination = take('!');
 
-    if (!view_.empty()) return {};
+    if (!view_.empty()) return std::unexpected{ErrorKind::InvalidSyntax};
 
-    if (source_ids->count != destination_ids->count) return {};
+    if (source_ids->count != destination_ids->count) return std::unexpected{ErrorKind::InvalidIds};
 
     for (std::size_t i = 0; i < service_count; ++i) {
       const auto& source = source_ids->ids[i];
@@ -51,7 +55,7 @@ public:
         case IdKind::Unknown:
           break;
         case IdKind::Repeat:
-          return {};  // nothing to repeat
+          return std::unexpected{ErrorKind::InvalidIds};  // nothing to repeat
       }
 
       switch (destination.kind) {
