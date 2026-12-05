@@ -1,6 +1,6 @@
 root = true
 
-[*.{cpp,hpp}]
+[*.{cpp,hpp,txt}]
 charset = utf-8
 end_of_line = lf
 indent_size = 2

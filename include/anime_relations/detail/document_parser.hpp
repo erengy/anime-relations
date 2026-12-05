@@ -15,7 +15,7 @@ namespace anime_relations::detail {
 
 class DocumentParser final {
 public:
-  constexpr explicit DocumentParser(std::string_view input) noexcept : input_{input} {
+  constexpr explicit DocumentParser(std::string_view input) noexcept : input_{remove_bom(input)} {
   }
 
   [[nodiscard]] constexpr Document parse() const noexcept {
@@ -51,6 +51,12 @@ private:
     Meta,
     Rules,
   };
+
+  [[nodiscard]] static constexpr std::string_view remove_bom(std::string_view input) noexcept {
+    constexpr std::string_view bom = "\xEF\xBB\xBF";
+    if (input.starts_with(bom)) input.remove_prefix(bom.size());
+    return input;
+  }
 
   [[nodiscard]] static constexpr Section parse_section(const std::string_view name) noexcept {
     if (name == "meta") return Section::Meta;

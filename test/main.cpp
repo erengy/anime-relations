@@ -135,6 +135,10 @@ void test_document() {
 
   check(map.find(Service::MyAnimeList, 1, 14).has_value());
 
+  // UTF-8 byte order mark
+  static_assert(parse_document("\xEF\xBB\xBF::rules\n- 1|2|3:2 -> 4|5|6:1").rules.size() == 1);
+  static_assert(parse_document("\xEF\xBB\xBF::rules\n- 1|2|3:2 -> 4|5|6:1").errors.empty());
+
   // Line numbers with LF line endings
   const auto lf = parse_document("::rules\n- 1|2|3:2 -> 4|5|6:1\n\n- invalid\n");
   check(lf.rules.size() == 1);
